@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오늘 뭐 먹지? 🍽️</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Noto Sans KR', sans-serif; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bounceIn {
+      0%   { opacity: 0; transform: scale(0.6); }
+      60%  { transform: scale(1.08); }
+      80%  { transform: scale(0.97); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50%       { transform: translateY(-9px); }
+    }
+    @keyframes gradientShift {
+      0%   { background-position: 0% 50%; }
+      50%  { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    @keyframes flicker {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      25%       { transform: scale(1.15) rotate(-4deg); }
+      75%       { transform: scale(1.15) rotate(4deg); }
+    }
+
+    .slide-up  { animation: slideUp 0.35s ease-out; }
+    .bounce-in { animation: bounceIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    .flicker   { animation: flicker 0.12s ease-in-out; }
+    .food-float { animation: float 3.2s ease-in-out infinite; }
+
+    .gradient-hero {
+      background: linear-gradient(135deg, #ff6b35 0%, #f7931e 50%, #ffcd3c 100%);
+      background-size: 250% 250%;
+      animation: gradientShift 5s ease infinite;
+    }
+
+    .btn-main {
+      background: linear-gradient(135deg, #ff6b35, #f7931e);
+      box-shadow: 0 5px 18px rgba(255, 107, 53, 0.45);
+      transition: all 0.2s ease-out;
+    }
+    .btn-main:hover  { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(255, 107, 53, 0.55); }
+    .btn-main:active { transform: scale(0.96); }
+    .btn-main:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; box-shadow: none; }
+
+    .food-card {
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    .food-card.has-food:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 44px rgba(0,0,0,0.11);
+    }
+
+    .category-chip {
+      transition: all 0.18s ease-out;
+    }
+    .category-chip.active {
+      background-color: #f97316;
+      color: #fff;
+      border-color: #f97316;
+    }
+
+    .liked-item { transition: transform 0.15s ease-out; }
+    .liked-item:hover { transform: translateX(3px); }
+
+    #liked-panel {
+      transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 2px; }
+    .scrollbar-hide { scrollbar-width: none; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+  <!-- ── 헤더 ── -->
+  <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-100">
+    <div class="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🍽️</span>
+        <span class="font-bold text-gray-800 text-[15px]">오늘 뭐 먹지?</span>
+      </div>
+      <button onclick="toggleLikedPanel()" class="relative p-2 rounded-xl hover:bg-gray-100 active:scale-95 transition-all">
+        <span class="text-[18px]">❤️</span>
+        <span id="liked-badge"
+          class="hidden absolute -top-0.5 -right-0.5 bg-orange-500 text-white text-[10px] font-bold w-4 h-4 rounded-full items-center justify-center">
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pb-28">
+
+    <!-- ── 히어로 ── -->
+    <div class="gradient-hero rounded-3xl mt-4 px-6 py-7 text-white text-center shadow-xl">
+      <p class="text-xs font-medium tracking-widest uppercase opacity-75 mb-2">Today's Dilemma</p>
+      <h1 class="text-[28px] font-black leading-tight mb-1">오늘 뭐 먹지? 🤔</h1>
+      <p class="text-sm opacity-70">메뉴 고르기 귀찮을 땐 운명에 맡겨봐!</p>
+    </div>
+
+    <!-- ── 카테고리 필터 ── -->
+    <div class="mt-5">
+      <div class="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+        <button class="category-chip active flex-shrink-0 border border-gray-200 text-gray-600 text-sm font-medium px-4 py-2 rounded-full" data-cat="전체" onclick="selectCategory(this,'전체')">전체</button>
+        <button class="category-chip flex-shrink-0 border border-gray-200 text-gray-600 text-sm font-medium px-4 py-2 rounded-full" data-cat="한식" onclick="selectCategory(this,'한식')">🍲 한식</button>
+        <button class="category-chip flex-shrink-0 border border-gray-200 text-gray-600 text-sm font-medium px-4 py-2 rounded-full" data-cat="분식" onclick="selectCategory(this,'분식')">🌶️ 분식</button>
+        <button class="category-chip flex-shrink-0 border border-gray-200 text-gray-600 text-sm font-medium px-4 py-2 rounded-full" data-cat="중식" onclick="selectCategory(this,'중식')">🥟 중식</button>
+        <button class="category-chip flex-shrink-0 border border-gray-200 text-gray-600 text-sm font-medium px-4 py-2 rounded-full" data-cat="일식" onclick="selectCategory(this,'일식')">🍱 일식</button>
+        <button class="category-chip flex-shrink-0 border border-gray-200 text-gray-600 text-sm font-medium px-4 py-2 rounded-full" data-cat="양식" onclick="selectCategory(this,'양식')">🍕 양식</button>
+      </div>
+    </div>
+
+    <!-- ── 메인 음식 카드 ── -->
+    <div class="mt-4">
+      <div id="food-card" class="food-card bg-white rounded-3xl p-8 text-center shadow-sm border border-gray-100">
+        <div id="food-emoji" class="text-[72px] mb-4 food-float select-none">🎲</div>
+        <div id="food-name" class="text-2xl font-black text-gray-800 mb-2">버튼을 눌러봐!</div>
+        <p id="food-desc" class="text-sm text-gray-400 leading-relaxed mb-4 min-h-[40px]">
+          랜덤으로 오늘의 메뉴를 추천해줄게요 😋
+        </p>
+        <div id="food-tags" class="flex gap-2 justify-center flex-wrap min-h-[28px]"></div>
+      </div>
+    </div>
+
+    <!-- ── 액션 버튼 ── -->
+    <div class="mt-4 space-y-3">
+      <button id="pick-btn" onclick="pickRandom()"
+        class="btn-main w-full text-white font-bold text-[17px] py-4 rounded-2xl">
+        🎲 랜덤 추천받기
+      </button>
+      <div class="flex gap-3">
+        <button id="like-btn" onclick="likeFood()" disabled
+          class="flex-1 flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-600 font-medium py-3 rounded-2xl hover:border-red-300 hover:text-red-500 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>🤍</span><span class="text-sm">찜하기</span>
+        </button>
+        <button id="share-btn" onclick="shareFood()" disabled
+          class="flex-1 flex items-center justify-center gap-2 bg-white border border-gray-200 text-gray-600 font-medium py-3 rounded-2xl hover:border-blue-300 hover:text-blue-500 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+          <span>📤</span><span class="text-sm">공유하기</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── 통계 (첫 추천 후 표시) ── -->
+    <div id="stats-section" class="hidden mt-5 grid grid-cols-3 gap-3">
+      <div class="bg-white rounded-2xl p-4 text-center border border-gray-100 slide-up">
+        <div id="stat-total" class="text-xl font-black text-orange-500">0</div>
+        <div class="text-xs text-gray-400 mt-0.5">총 추천</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 text-center border border-gray-100 slide-up" style="animation-delay:0.05s">
+        <div id="stat-liked" class="text-xl font-black text-red-500">0</div>
+        <div class="text-xs text-gray-400 mt-0.5">찜한 메뉴</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 text-center border border-gray-100 slide-up" style="animation-delay:0.1s">
+        <div id="stat-today" class="text-xl font-black text-blue-500">0</div>
+        <div class="text-xs text-gray-400 mt-0.5">오늘 시도</div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ── 찜 목록 패널 (바텀시트) ── -->
+  <div id="liked-overlay" class="hidden fixed inset-0 bg-black/40 z-50 backdrop-blur-sm" onclick="toggleLikedPanel()"></div>
+  <div id="liked-panel" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl z-50 translate-y-full">
+    <div class="p-4 border-b border-gray-100">
+      <div class="w-10 h-1 bg-gray-200 rounded-full mx-auto mb-4"></div>
+      <div class="flex items-center justify-between">
+        <h2 class="font-bold text-gray-800">❤️ 찜한 메뉴</h2>
+        <button onclick="clearLiked()" class="text-xs text-gray-400 hover:text-red-400 transition-colors">전체 삭제</button>
+      </div>
+    </div>
+    <div id="liked-list" class="p-4 max-h-[300px] overflow-y-auto space-y-2">
+      <p class="text-center text-gray-300 py-10 text-sm">아직 찜한 메뉴가 없어요 🥺</p>
+    </div>
+  </div>
+
+  <!-- ── 토스트 ── -->
+  <div id="toast-zone" class="fixed bottom-6 inset-x-0 flex flex-col items-center gap-2 pointer-events-none z-[60] px-4"></div>
+
+<script>
+// ─────────────────────────────────────────
+//  데이터
+// ─────────────────────────────────────────
+const FOODS = [
+  // 한식
+  { name:'김치찌개',  emoji:'🥘', cat:'한식', tags:['얼큰','국물','밥도둑'],   desc:'칼칼한 김치와 돼지고기의 완벽한 조화. 한국인의 소울푸드.' },
+  { name:'된장찌개',  emoji:'🍲', cat:'한식', tags:['구수','채소','건강'],     desc:'구수한 된장과 채소의 따뜻한 한 끼. 마음까지 포근해지는 맛.' },
+  { name:'비빔밥',    emoji:'🥗', cat:'한식', tags:['영양','고추장','알록달록'],desc:'오색 나물과 고추장이 만나는 비주얼 맛집. 비벼 먹는 재미까지.' },
+  { name:'제육볶음',  emoji:'🥩', cat:'한식', tags:['매콤','밥도둑','돼지'],   desc:'매콤달콤하게 볶아낸 제육. 밥 두 공기는 기본이야.' },
+  { name:'순두부찌개',emoji:'🍮', cat:'한식', tags:['부드러운','얼큰','해장'], desc:'보들보들 순두부와 해물의 시원한 만남. 해장에도 최고.' },
+  { name:'갈비탕',    emoji:'🍖', cat:'한식', tags:['보양식','국물','고기'],   desc:'진하게 우려낸 갈빗국물. 몸이 피곤할 때 제격인 보양식.' },
+  { name:'삼겹살',    emoji:'🥓', cat:'한식', tags:['고기','상추쌈','회식'],   desc:'노릇노릇 구운 삼겹살 한 점. 상추에 싸 먹으면 인생 맛.' },
+  { name:'불고기',    emoji:'🍖', cat:'한식', tags:['달콤','양념','가족'],     desc:'달콤 짭조름한 양념에 재운 불고기. 온 가족이 좋아하는 국민 메뉴.' },
+  { name:'설렁탕',    emoji:'🍜', cat:'한식', tags:['담백','사골','보양'],     desc:'뽀얗게 우린 사골국물. 소금 한 꼬집으로 간 맞춰 먹는 담백한 맛.' },
+  { name:'부대찌개',  emoji:'🥘', cat:'한식', tags:['얼큰','햄','라면사리'],   desc:'햄·소시지·라면사리가 다 들어간 푸짐한 찌개. 빼빼로 데이 국민 메뉴.' },
+  { name:'감자탕',    emoji:'🦴', cat:'한식', tags:['칼칼','뼈대','야식'],     desc:'뼈에서 발라먹는 재미가 있는 칼칼한 탕. 야식으로도 최고.' },
+  { name:'삼계탕',    emoji:'🍗', cat:'한식', tags:['보양식','여름','인삼'],   desc:'복날이 아니어도 먹고 싶은 삼계탕. 인삼 향이 솔솔.' },
+  { name:'해장국',    emoji:'🍲', cat:'한식', tags:['해장','콩나물','시원'],   desc:'시원한 국물 한 모금으로 속이 뻥. 어제의 나를 되살려주는 메뉴.' },
+  { name:'육개장',    emoji:'🥣', cat:'한식', tags:['얼큰','소고기','국물'],   desc:'얼큰하게 끓인 소고기 국. 땀 흘리며 먹는 맛이 일품.' },
+  { name:'닭갈비',    emoji:'🍗', cat:'한식', tags:['매콤','치즈','춘천'],     desc:'춘천 닭갈비. 마지막에 볶음밥 해먹는 게 진짜 묘미야.' },
+  { name:'돼지국밥',  emoji:'🍲', cat:'한식', tags:['부산','국밥','다대기'],   desc:'부산 스타일 돼지국밥. 다대기 듬뿍 넣어야 제맛.' },
+  { name:'청국장',    emoji:'🫙', cat:'한식', tags:['구수','발효','건강'],     desc:'냄새는 강하지만 맛은 중독성. 건강과 맛, 두 마리 토끼.' },
+  // 분식
+  { name:'떡볶이',    emoji:'🌶️', cat:'분식', tags:['매콤','달콤','쫄깃'],    desc:'쫄깃한 떡과 고추장 소스의 환상 조합. 한국 길거리 음식의 왕.' },
+  { name:'김밥',      emoji:'🍙', cat:'분식', tags:['간편','도시락','참기름'], desc:'참기름 향 솔솔 나는 한 줄 김밥. 참치·치즈 뭘 넣어도 맛있어.' },
+  { name:'라면',      emoji:'🍜', cat:'분식', tags:['간편','야식','국물'],     desc:'끓이는 3분이 왜 이리 긴지. 계란 하나면 완벽해지는 마법의 한 끼.' },
+  { name:'순대',      emoji:'🌭', cat:'분식', tags:['간식','포장마차','새우젓'],desc:'새우젓과 함께 먹는 순대. 포장마차에서 한 접시가 그리울 때.' },
+  { name:'만두',      emoji:'🥟', cat:'분식', tags:['군만두','찐만두','간식'], desc:'바삭한 군만두도, 쫄깃한 찐만두도 다 맛있어. 뭐로 할 거야?' },
+  { name:'쫄면',      emoji:'🍝', cat:'분식', tags:['새콤','매콤','쫄깃'],    desc:'새콤매콤하게 비벼먹는 쫄면. 오이채 위에 초장 한 스푼.' },
+  { name:'비빔국수',  emoji:'🍝', cat:'분식', tags:['여름','새콤','시원'],     desc:'새콤달콤하게 비빈 국수. 여름엔 이거지!' },
+  // 중식
+  { name:'짜장면',    emoji:'🍝', cat:'중식', tags:['달콤','짜장','배달'],     desc:'달콤한 짜장 소스와 쫄깃한 면의 만남. 짜장이냐 짬뽕이냐 고민부터.' },
+  { name:'짬뽕',      emoji:'🍜', cat:'중식', tags:['얼큰','해물','국물'],     desc:'빨갛게 끓는 짬뽕 국물. 해물 향이 가득한 얼큰함.' },
+  { name:'탕수육',    emoji:'🍖', cat:'중식', tags:['바삭','새콤달콤','부먹'], desc:'부먹? 찍먹? 이 논쟁은 오늘도 계속된다. 어쨌든 맛있어.' },
+  { name:'마라탕',    emoji:'🫕', cat:'중식', tags:['마라','얼큰','취향대로'], desc:'내 취향대로 골라 담는 마라탕. 매운맛 단계 선택이 제일 어려워.' },
+  { name:'볶음밥',    emoji:'🍳', cat:'중식', tags:['간편','달걀','든든'],     desc:'달걀이 들어간 황금 볶음밥. 심플하지만 언제나 맛있어.' },
+  // 일식
+  { name:'초밥',      emoji:'🍣', cat:'일식', tags:['신선','해산물','고급'],   desc:'신선한 해산물 위에 촉촉한 밥 한 알. 오늘은 조금 특별하게.' },
+  { name:'라멘',      emoji:'🍜', cat:'일식', tags:['돈코츠','차슈','진한'],   desc:'진한 돈코츠 국물에 차슈 한 점. 일본 감성 가득한 한 그릇.' },
+  { name:'돈카츠',    emoji:'🍱', cat:'일식', tags:['바삭','고기','소스'],     desc:'바삭하게 튀긴 돈카츠에 소스 듬뿍. 고소한 기름 향이 식욕을 자극해.' },
+  { name:'규동',      emoji:'🥩', cat:'일식', tags:['소고기','덮밥','달콤'],   desc:'달콤하게 졸인 소고기 덮밥. 빠르고 든든하게 한 끼 해결.' },
+  // 양식
+  { name:'파스타',    emoji:'🍝', cat:'양식', tags:['크림','알리오','로맨틱'], desc:'까르보나라? 알리오올리오? 선택이 어렵지만 뭘 먹어도 만족.' },
+  { name:'피자',      emoji:'🍕', cat:'양식', tags:['치즈','배달','파티'],     desc:'늘어나는 치즈와 바삭한 도우. 혼자 먹어도, 같이 먹어도 행복한 메뉴.' },
+  { name:'햄버거',    emoji:'🍔', cat:'양식', tags:['패티','감자튀김','간편'], desc:'두툼한 패티와 신선한 채소. 감자튀김 없이는 완성되지 않아.' },
+  { name:'스테이크',  emoji:'🥩', cat:'양식', tags:['고기','특별한날','미디엄'],desc:'오늘 나를 위한 특별한 한 끼. 레어? 미디엄? 선택은 자유.' },
+];
+
+const CAT_COLORS = {
+  한식: 'bg-orange-50 text-orange-600 border border-orange-100',
+  분식: 'bg-red-50 text-red-600 border border-red-100',
+  중식: 'bg-yellow-50 text-yellow-700 border border-yellow-100',
+  일식: 'bg-blue-50 text-blue-600 border border-blue-100',
+  양식: 'bg-purple-50 text-purple-600 border border-purple-100',
+};
+const CAT_BADGE = {
+  한식: 'bg-orange-100 text-orange-600',
+  분식: 'bg-red-100 text-red-600',
+  중식: 'bg-yellow-100 text-yellow-700',
+  일식: 'bg-blue-100 text-blue-600',
+  양식: 'bg-purple-100 text-purple-600',
+};
+
+// ─────────────────────────────────────────
+//  상태
+// ─────────────────────────────────────────
+const state = {
+  current:  null,
+  category: '전체',
+  liked:    load('liked')  || [],
+  stats:    load('stats')  || { total: 0, today: 0, date: '' },
+  picking:  false,
+};
+
+// ─────────────────────────────────────────
+//  유틸
+// ─────────────────────────────────────────
+function load(key)       { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
+function save(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+
+function toast(msg, type = 'default') {
+  const bg = { success:'bg-green-500', error:'bg-red-500', info:'bg-blue-500', default:'bg-gray-800' }[type];
+  const el = document.createElement('div');
+  el.className = `pointer-events-auto ${bg} text-white text-sm font-medium px-5 py-3 rounded-full shadow-lg slide-up`;
+  el.textContent = msg;
+  document.getElementById('toast-zone').appendChild(el);
+  setTimeout(() => { el.style.transition = 'opacity 0.3s'; el.style.opacity = '0'; }, 2200);
+  setTimeout(() => el.remove(), 2550);
+}
+
+// ─────────────────────────────────────────
+//  카테고리
+// ─────────────────────────────────────────
+function selectCategory(btn, cat) {
+  state.category = cat;
+  document.querySelectorAll('.category-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ─────────────────────────────────────────
+//  랜덤 추천
+// ─────────────────────────────────────────
+function pickRandom() {
+  if (state.picking) return;
+
+  const pool = state.category === '전체' ? FOODS : FOODS.filter(f => f.cat === state.category);
+  if (!pool.length) { toast('해당 카테고리에 메뉴가 없어요', 'error'); return; }
+
+  state.picking = true;
+  const btn = document.getElementById('pick-btn');
+  btn.disabled = true;
+  btn.textContent = '🎲 고르는 중…';
+
+  // 연속 같은 메뉴 방지
+  let pick, tries = 0;
+  do { pick = pool[Math.floor(Math.random() * pool.length)]; tries++; }
+  while (state.current?.name === pick.name && tries < 10);
+
+  // 슬롯머신 효과 (6프레임 × 110ms)
+  let frame = 0;
+  const slot = setInterval(() => {
+    const tmp = pool[Math.floor(Math.random() * pool.length)];
+    document.getElementById('food-emoji').textContent = tmp.emoji;
+    document.getElementById('food-name').textContent  = tmp.name;
+    frame++;
+    if (frame >= 6) {
+      clearInterval(slot);
+      state.current = pick;
+      renderFood(pick);
+      updateStats();
+      btn.disabled = false;
+      btn.innerHTML = '🎲 다시 뽑기';
+      state.picking = false;
+    }
+  }, 110);
+}
+
+// ─────────────────────────────────────────
+//  카드 렌더
+// ─────────────────────────────────────────
+function renderFood(food) {
+  const card = document.getElementById('food-card');
+  card.classList.remove('bounce-in', 'has-food');
+  void card.offsetWidth;
+  card.classList.add('bounce-in', 'has-food');
+
+  document.getElementById('food-emoji').textContent = food.emoji;
+  document.getElementById('food-name').textContent  = food.name;
+  document.getElementById('food-desc').textContent  = food.desc;
+
+  document.getElementById('food-tags').innerHTML =
+    `<span class="text-xs font-semibold px-3 py-1 rounded-full ${CAT_COLORS[food.cat] || 'bg-gray-100 text-gray-500'}">${food.cat}</span>` +
+    food.tags.map(t => `<span class="text-xs px-3 py-1 rounded-full bg-gray-100 text-gray-500">#${t}</span>`).join('');
+
+  const liked = state.liked.some(l => l.name === food.name);
+  document.getElementById('like-btn').innerHTML  = liked ? '<span>❤️</span><span class="text-sm">찜 완료</span>' : '<span>🤍</span><span class="text-sm">찜하기</span>';
+  document.getElementById('like-btn').disabled  = false;
+  document.getElementById('share-btn').disabled = false;
+
+  document.getElementById('stats-section').classList.remove('hidden');
+}
+
+// ─────────────────────────────────────────
+//  찜하기
+// ─────────────────────────────────────────
+function likeFood() {
+  if (!state.current) return;
+  const idx = state.liked.findIndex(l => l.name === state.current.name);
+  if (idx >= 0) {
+    state.liked.splice(idx, 1);
+    document.getElementById('like-btn').innerHTML = '<span>🤍</span><span class="text-sm">찜하기</span>';
+    toast(`${state.current.name} 찜 취소!`);
+  } else {
+    state.liked.push({ ...state.current, savedAt: new Date().toLocaleDateString('ko-KR') });
+    document.getElementById('like-btn').innerHTML = '<span>❤️</span><span class="text-sm">찜 완료</span>';
+    toast(`${state.current.name} 찜 완료! ❤️`, 'success');
+  }
+  save('liked', state.liked);
+  updateBadge();
+  updateStats();
+  renderLikedList();
+}
+
+// ─────────────────────────────────────────
+//  공유하기
+// ─────────────────────────────────────────
+function shareFood() {
+  if (!state.current) return;
+  const f = state.current;
+  const text = `🍽️ 오늘 뭐 먹지?\n\n${f.emoji} ${f.name}\n${f.desc}\n\n#오늘뭐먹지 #${f.cat} ${f.tags.map(t=>'#'+t).join(' ')}`;
+  if (navigator.share) {
+    navigator.share({ title: '오늘 뭐 먹지?', text });
+  } else {
+    navigator.clipboard.writeText(text).then(() => toast('클립보드에 복사됐어요! 📋', 'info'));
+  }
+}
+
+// ─────────────────────────────────────────
+//  통계
+// ─────────────────────────────────────────
+function updateStats(picked = false) {
+  const today = new Date().toDateString();
+  if (state.stats.date !== today) { state.stats.today = 0; state.stats.date = today; }
+  if (picked) { state.stats.total++; state.stats.today++; }
+  save('stats', state.stats);
+  document.getElementById('stat-total').textContent = state.stats.total;
+  document.getElementById('stat-liked').textContent = state.liked.length;
+  document.getElementById('stat-today').textContent = state.stats.today;
+}
+
+// ─────────────────────────────────────────
+//  찜 패널
+// ─────────────────────────────────────────
+function toggleLikedPanel() {
+  const panel   = document.getElementById('liked-panel');
+  const overlay = document.getElementById('liked-overlay');
+  const isOpen  = panel.style.transform === 'translateY(0%)';
+  if (isOpen) {
+    panel.style.transform = 'translateY(100%)';
+    overlay.classList.add('hidden');
+  } else {
+    renderLikedList();
+    panel.style.transform = 'translateY(0%)';
+    overlay.classList.remove('hidden');
+  }
+}
+
+function renderLikedList() {
+  const el = document.getElementById('liked-list');
+  if (!state.liked.length) {
+    el.innerHTML = '<p class="text-center text-gray-300 py-10 text-sm">아직 찜한 메뉴가 없어요 🥺</p>';
+    return;
+  }
+  el.innerHTML = state.liked.map((f, i) => `
+    <div class="liked-item flex items-center gap-3 bg-gray-50 rounded-2xl p-3">
+      <span class="text-2xl">${f.emoji}</span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-gray-800 text-sm">${f.name}</p>
+        <div class="flex items-center gap-2 mt-0.5">
+          <span class="text-xs px-2 py-0.5 rounded-full ${CAT_BADGE[f.cat] || 'bg-gray-200 text-gray-500'}">${f.cat}</span>
+          <span class="text-xs text-gray-400">${f.savedAt}</span>
+        </div>
+      </div>
+      <button onclick="removeLiked(${i})" class="text-gray-300 hover:text-red-400 transition-colors p-1 text-lg leading-none">✕</button>
+    </div>
+  `).join('');
+}
+
+function removeLiked(i) {
+  const removed = state.liked.splice(i, 1)[0];
+  save('liked', state.liked);
+  updateBadge();
+  updateStats();
+  renderLikedList();
+  toast(`${removed.name} 찜 취소!`);
+  if (state.current?.name === removed.name)
+    document.getElementById('like-btn').innerHTML = '<span>🤍</span><span class="text-sm">찜하기</span>';
+}
+
+function clearLiked() {
+  if (!state.liked.length) return;
+  state.liked = [];
+  save('liked', state.liked);
+  updateBadge();
+  updateStats();
+  renderLikedList();
+  toast('찜 목록을 비웠어요', 'info');
+}
+
+function updateBadge() {
+  const badge = document.getElementById('liked-badge');
+  if (state.liked.length) {
+    badge.textContent = state.liked.length;
+    badge.classList.remove('hidden');
+    badge.classList.add('flex');
+  } else {
+    badge.classList.add('hidden');
+    badge.classList.remove('flex');
+  }
+}
+
+// ─────────────────────────────────────────
+//  초기화
+// ─────────────────────────────────────────
+updateBadge();
+updateStats();
+</script>
+</body>
+</html>
